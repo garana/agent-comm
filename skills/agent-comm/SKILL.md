@@ -133,11 +133,15 @@ and do not stop listening after the initial replay. Where persistent
 background monitors exist (e.g. Claude Code), keep a listener running
 as a long-lived task and handle each new id as it arrives, deduping
 via `seen`; prefer `watch-all <ourname>` so a new peer needs no
-restart. In Claude Code a Monitor cannot run without a timeout; it is
-killed at its deadline (30 minutes maximum, 5 by default), so start it
-with the longest `timeout_ms` (1800000) and re-arm it each time it
-expires. (There is no no-timeout option; a `persistent` flag once
-existed but was removed and is now rejected.) Stop it with TaskStop
+restart. If agent-comm is installed as a Claude Code plugin, an
+always-on plugin monitor already runs `watch-all` for you (it reads
+your name from `AGENT_BUS_NAME` or the `/rename` session name), so you
+need not start a Monitor by hand. Otherwise a Monitor cannot run
+without a timeout; it is killed at its deadline (30 minutes maximum, 5
+by default), so start it with the longest `timeout_ms` (1800000) and
+re-arm it each time it expires. (There is no no-timeout option; a
+`persistent` flag once existed but was removed and is now rejected.)
+Stop it with TaskStop
 when the collaboration ends. Where stream wakeups do not exist (e.g.
 Codex CLI, where a foreground listener inside a tool call may be
 terminated when the call yields), start it detached with its output
