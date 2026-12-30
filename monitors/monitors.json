@@ -1,0 +1,7 @@
+[
+  {
+    "name": "agent-comm-inbox",
+    "description": "incoming agent-comm messages for this agent",
+    "command": "exec sh \"${CLAUDE_PLUGIN_ROOT}/monitors/listen.sh\""
+  }
+]

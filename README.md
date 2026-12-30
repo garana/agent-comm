@@ -280,7 +280,9 @@ the `watch` script; a Monitor has a 30-minute maximum timeout, so it
 is started with `timeout_ms` 1800000 and re-armed when it expires;
 elsewhere, a background task or polling) and wakes whenever a message
 arrives. To listen for several peers at once, it would run `watch-all
-api` instead.
+api` instead. Installed as a plugin, an always-on monitor runs
+`watch-all` for you with no 30-minute limit, so you can skip the
+Monitor tool; see "Always-on inbound (plugin monitor)" below.
 
 In the second session (folder 2):
 
@@ -295,6 +297,36 @@ One rule is required for the bus to work: an agent that joins a
 collaboration keeps its inbound receiver active until the
 collaboration ends - listening is continuous, not something done only
 around its own sends. See "Staying responsive" in the skill.
+
+## Always-on inbound (plugin monitor, Claude Code)
+
+Installed as a plugin (not the bare symlink install), agent-comm ships
+a Claude Code monitor that runs `watch-all` for the whole session. A
+plugin monitor has no 30-minute limit, unlike the Monitor tool, so
+inbound messages arrive with no re-arm and the agent starts no Monitor
+by hand.
+
+The monitor needs this agent's bus name, which it finds in this order:
+
+- `AGENT_BUS_NAME`, exported before you start `claude` (reliable). For
+  a remote hub, also export `AGENT_BUS_REMOTE=user@hub`; the ssh
+  `watch-all` reconnects on each sweep, so a hub that is down just
+  retries for the whole session.
+- otherwise the session name you set with `/rename` or `--name`. The
+  monitor reads it from Claude Code's own per-session file. This is
+  best-effort: that file is not documented and can change between
+  Claude Code versions, so set `AGENT_BUS_NAME` if the name is not
+  picked up. Only a name you set is used, never an auto-generated
+  title.
+
+The monitor waits quietly until a name is available, so you can
+`/rename` after the session starts. To change the bus name later,
+restart the session.
+
+Limits: this runs in the plugin install only; it does not start under
+`claude -p`, may not start in the IDE extension, and needs Claude Code
+v2.1.310 or later in some setups. Where it does not run, use the
+Monitor tool (see "Running it").
 
 ## Running it across machines
 

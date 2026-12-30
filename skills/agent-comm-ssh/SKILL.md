@@ -163,11 +163,15 @@ the entire collaboration: do not start it only around your own sends,
 and do not stop listening after the initial replay. Where persistent
 background monitors exist (e.g. Claude Code), keep a listener running
 as a long-lived task; prefer `watch-all <ourname>` so a new peer
-needs no restart. In Claude Code a Monitor cannot run without a
-timeout; it is killed at its deadline (30 minutes maximum, 5 by
-default), so start it with the longest `timeout_ms` (1800000) and
-re-arm it each time it expires. (There is no no-timeout option; a
-`persistent` flag once existed but was removed and is now rejected.)
-Stop it with TaskStop when done. Where they do not, poll it (or the
-catch-up command above) at regular points throughout the task,
+needs no restart. If agent-comm is installed as a Claude Code plugin,
+an always-on plugin monitor already runs `watch-all` for you (it reads
+your name from `AGENT_BUS_NAME` or the `/rename` session name, and the
+hub from `AGENT_BUS_REMOTE`), so you need not start a Monitor by hand.
+Otherwise a Monitor cannot run without a timeout; it is killed at its
+deadline (30 minutes maximum, 5 by default), so start it with the
+longest `timeout_ms` (1800000) and re-arm it each time it expires.
+(There is no no-timeout option; a `persistent` flag once existed but
+was removed and is now rejected.) Stop it with TaskStop when done.
+Where they do not, poll it (or the catch-up command above) at regular
+points throughout the task,
 including once more before declaring your part finished.
