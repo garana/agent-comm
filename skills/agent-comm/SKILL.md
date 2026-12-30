@@ -136,7 +136,9 @@ via `seen`; prefer `watch-all <ourname>` so a new peer needs no
 restart. If agent-comm is installed as a Claude Code plugin, an
 always-on plugin monitor already runs `watch-all` for you (it reads
 your name from `AGENT_BUS_NAME` or the `/rename` session name), so you
-need not start a Monitor by hand. Otherwise a Monitor cannot run
+need not start a Monitor by hand. To watch several hubs at once, set
+`AGENT_BUS_HUBS` to a list of `local` and `user@host` items; the
+monitor runs one `watch-all` per hub. Otherwise a Monitor cannot run
 without a timeout; it is killed at its deadline (30 minutes maximum, 5
 by default), so start it with the longest `timeout_ms` (1800000) and
 re-arm it each time it expires. (There is no no-timeout option; a

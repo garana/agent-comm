@@ -323,6 +323,20 @@ The monitor waits quietly until a name is available, so you can
 `/rename` after the session starts. To change the bus name later,
 restart the session.
 
+To watch more than one hub at the same time, set `AGENT_BUS_HUBS` to a
+space- or comma-separated list. Each item is `local` (the local bus) or
+a `user@host` ssh target. The monitor runs one `watch-all` per hub, so
+an agent with peers on the local bus and one or more remote hubs wakes
+for all of them:
+
+    AGENT_BUS_HUBS="local,user@host"
+
+With `AGENT_BUS_HUBS` unset, nothing changes: `AGENT_BUS_REMOTE`
+selects one remote hub, and with that unset the bus is local. The event
+lines are not tagged by hub; when a hub is ambiguous, run `pending` per
+hub to see where a message waits. If a watcher stops, the monitor
+reports it by hub name.
+
 Limits: this runs in the plugin install only; it does not start under
 `claude -p`, may not start in the IDE extension, and needs Claude Code
 v2.1.310 or later in some setups. Where it does not run, use the

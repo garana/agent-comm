@@ -64,20 +64,62 @@ while [ -z "$name" ]; do
   sleep "$NAME_POLL"
 done
 
-# Pick the transport. The ssh watch-all reconnects on each sweep, so a
-# hub that is down just gives empty sweeps and it keeps retrying.
-if [ -n "${AGENT_BUS_REMOTE:-}" ]; then
-  WATCH="$ROOT/skills/agent-comm-ssh/scripts/watch-all"
+# Build the hub list. Each hub is "local" or a "user@host" ssh target.
+#  1. AGENT_BUS_HUBS, a space- or comma-separated list, if set. This is
+#     the multi-hub mode: watch the local bus and any number of remote
+#     hubs at the same time.
+#  2. else AGENT_BUS_REMOTE, one remote hub (the behaviour before this
+#     variable existed).
+#  3. else the local bus only.
+# The name is HUBS, not REMOTES, because the list can contain "local".
+if [ -n "${AGENT_BUS_HUBS:-}" ]; then
+  hubs=$(printf '%s' "$AGENT_BUS_HUBS" | tr ',' ' ')
+elif [ -n "${AGENT_BUS_REMOTE:-}" ]; then
+  hubs="$AGENT_BUS_REMOTE"
 else
-  WATCH="$ROOT/skills/agent-comm/scripts/watch-all"
+  hubs="local"
 fi
 
-# Run watch-all as a child so this process can still exit when orphaned.
-# watch-all keeps stdout, so its event lines reach Claude Code.
-sh "$WATCH" "$name" &
-child=$!
-trap 'kill "$child" 2>/dev/null' EXIT INT TERM
-while kill -0 "$child" 2>/dev/null; do
-  orphaned && { kill "$child" 2>/dev/null; exit 0; }
+LOCAL_WATCH="$ROOT/skills/agent-comm/scripts/watch-all"
+SSH_WATCH="$ROOT/skills/agent-comm-ssh/scripts/watch-all"
+
+# Start one watch-all per hub as a child, so this process can still exit
+# when orphaned. Each watch-all keeps stdout, so its event lines reach
+# Claude Code. The ssh watch-all reconnects on each sweep, so a hub that
+# is down just gives empty sweeps and keeps retrying. AGENT_BUS_REMOTE is
+# set only for the ssh children, one hub each.
+# Track started children as "<pid>:<hub>" tokens (a pid is numeric and a
+# hub has no colon, so the split is safe).
+watchers=""
+for hub in $hubs; do
+  [ -n "$hub" ] || continue
+  if [ "$hub" = local ]; then
+    sh "$LOCAL_WATCH" "$name" &
+  else
+    AGENT_BUS_REMOTE="$hub" sh "$SSH_WATCH" "$name" &
+  fi
+  watchers="$watchers $!:$hub"
+done
+
+kill_all() {
+  for w in $watchers; do kill "${w%%:*}" 2>/dev/null; done
+}
+trap 'kill_all' EXIT INT TERM
+
+# Supervise the children. Exit when Claude Code is gone, or when every
+# watcher has stopped. Report a watcher that exits by its hub name, so a
+# hub that went quiet is identifiable (a bare pid is not).
+while [ -n "$watchers" ]; do
+  orphaned && { kill_all; exit 0; }
+  alive=""
+  for w in $watchers; do
+    if kill -0 "${w%%:*}" 2>/dev/null; then
+      alive="$alive $w"
+    else
+      printf 'listen: watcher for hub %s stopped\n' "${w#*:}"
+    fi
+  done
+  watchers="$alive"
+  [ -n "$watchers" ] || break
   sleep "$NAME_POLL"
 done
