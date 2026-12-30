@@ -153,8 +153,10 @@ channel and the same hub:
 One sweep is one ssh round trip, so `AGENT_BUS_POLL` (default 30) sets
 the seconds between sweeps. A dropped ssh just yields an empty sweep;
 the next one retries. It skips acked ids and emits each id once per
-run; a restart replays the unacked backlog once. It covers one hub,
-so if your pairs live on different hubs, run one watch-all per hub.
+run; a restart replays the unacked backlog once. One watch-all covers
+one hub; to cover several at once, let the plugin monitor read
+`AGENT_BUS_HUBS` (see "Staying responsive"), or run one watch-all per
+hub by hand.
 
 ## Staying responsive (required)
 
@@ -167,7 +169,9 @@ needs no restart. If agent-comm is installed as a Claude Code plugin,
 an always-on plugin monitor already runs `watch-all` for you (it reads
 your name from `AGENT_BUS_NAME` or the `/rename` session name, and the
 hub from `AGENT_BUS_REMOTE`), so you need not start a Monitor by hand.
-Otherwise a Monitor cannot run without a timeout; it is killed at its
+To watch several hubs at once, set `AGENT_BUS_HUBS` to a list of
+`local` and `user@host` items; the monitor runs one `watch-all` per
+hub. Otherwise a Monitor cannot run without a timeout; it is killed at its
 deadline (30 minutes maximum, 5 by default), so start it with the
 longest `timeout_ms` (1800000) and re-arm it each time it expires.
 (There is no no-timeout option; a `persistent` flag once existed but
