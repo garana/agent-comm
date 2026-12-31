@@ -1,0 +1,70 @@
+#!/bin/sh
+set -e
+
+# Shrink a channel to roughly its unacked backlog, so the frequent
+# "grep -vxf seen queue.log" in pending/watch/watch-all stays cheap as
+# history grows. queue.log keeps only unacked ids; seen is emptied (no
+# id left in queue.log is acked); inbox files for acked ids are removed.
+#
+# Race safety (see _lib.sh for the lock):
+#  - compact holds the per-channel lock across the snapshot, and send
+#    holds it around its queue.log append, so the log is never rewritten
+#    while a send appends to it. The lock also serialises two compactors.
+#  - The logs are snapshot with an atomic mv; a concurrent send/ack then
+#    recreates the live file and appends there. Unacked ids are
+#    re-injected one atomic line at a time.
+#  - A snapshot left by a crashed earlier run is drained first, so a
+#    crash mid-compact does not lose the backlog.
+
+CHANNEL="$1"
+[ -n "$CHANNEL" ] || { echo "usage: compact <channel>" >&2; exit 1; }
+
+BUS="${AGENT_BUS_DIR:-$HOME/.agent-bus}/$CHANNEL"
+[ -d "$BUS" ] || { echo "compact: no such channel: $CHANNEL" >&2; exit 1; }
+
+. "$(dirname -- "$0")/_lib.sh"
+
+mkdir -p "$BUS/inbox"
+Q="$BUS/queue.log"
+S="$BUS/seen"
+touch "$Q" "$S"
+
+# Re-inject unacked ids from a snapshot into the live queue.log and
+# delete inbox files for acked ids, then remove the snapshot.
+drain() { # <queue-snapshot> <seen-snapshot>
+  qs="$1"
+  ss="$2"
+  [ -f "$qs" ] || return 0
+  [ -f "$ss" ] || ss=/dev/null
+  grep -vxf "$ss" "$qs" > "$qs.un" 2>/dev/null || [ $? -eq 1 ]
+  c=0
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    printf '%s\n' "$id" >> "$Q"
+    c=$((c + 1))
+    [ "$((c % 500))" -eq 0 ] && bus_touch_lock "$BUS"
+  done < "$qs.un"
+  grep -xf "$ss" "$qs" > "$qs.ac" 2>/dev/null || [ $? -eq 1 ]
+  while IFS= read -r id; do
+    [ -n "$id" ] && rm -f "$BUS/inbox/$id"
+  done < "$qs.ac"
+  rm -f "$qs.un" "$qs.ac" "$qs"
+  [ "$ss" = /dev/null ] || rm -f "$ss"
+}
+
+bus_lock "$BUS"
+trap 'bus_unlock "$BUS"' EXIT INT TERM
+
+# Recover a snapshot from a crashed earlier run first.
+drain "$Q.compacting" "$S.compacting"
+
+# Snapshot the current logs. The mv is atomic; a concurrent send/ack
+# recreates the live file and keeps appending to it.
+mv "$Q" "$Q.compacting"
+mv "$S" "$S.compacting" 2>/dev/null || : > "$S.compacting"
+
+drain "$Q.compacting" "$S.compacting"
+
+bus_unlock "$BUS"
+trap - EXIT INT TERM
+echo "compacted: $CHANNEL"

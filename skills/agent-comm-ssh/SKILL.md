@@ -25,8 +25,8 @@ the hub or guess where a pair's bus runs - see "Know each pair's hub"
 below.
 
 Helper scripts [`send`](scripts/send), [`watch`](scripts/watch),
-[`recv`](scripts/recv), [`ack`](scripts/ack), and
-[`pending`](scripts/pending) (POSIX sh) live in the `scripts/`
+[`recv`](scripts/recv), [`ack`](scripts/ack), [`pending`](scripts/pending),
+and [`compact`](scripts/compact) (POSIX sh) live in the `scripts/`
 directory next to this SKILL.md. Below, `<skill>` stands for that
 directory's absolute path; in every command use that literal path,
 not `${CLAUDE_SKILL_DIR}`, a `$VAR`, or `~` - an unresolved path
@@ -157,6 +157,22 @@ run; a restart replays the unacked backlog once. One watch-all covers
 one hub; to cover several at once, let the plugin monitor read
 `AGENT_BUS_HUBS` (see "Staying responsive"), or run one watch-all per
 hub by hand.
+
+## Compacting a channel (compact)
+
+`pending`, `watch`, and `watch-all` find the unacked backlog with
+`grep -vxf seen queue.log` on the hub. That grep loads the whole `seen`
+file every sweep, so it slows as a channel's history grows. `compact`
+shrinks a channel on the hub to its unacked backlog: it keeps only
+unacked ids in the log, empties the acked list, and deletes inbox files
+for acked messages.
+
+    AGENT_BUS_REMOTE=user@host <skill>/scripts/compact <channel>
+
+It is safe to run at any time, including while agents send: on the hub
+it holds a short per-channel lock that `send` also takes for its log
+append, so no message is lost. Run it now and then (by hand or from
+cron) on busy, long-lived channels.
 
 ## Staying responsive (required)
 
