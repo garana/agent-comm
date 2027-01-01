@@ -27,12 +27,22 @@ BUS_DIR="${AGENT_BUS_DIR:-$HOME/.agent-bus}"
 
 n=0
 for ch in "$BUS_DIR"/*/; do
-  [ -f "$ch/queue.log" ] || continue
+  [ -d "$ch" ] || continue          # no channels: the glob did not match
   name=$(basename "$ch")
+  # A channel name must start with a lowercase letter, and the directory
+  # must hold a queue.log. Skip anything else, and report it with -v.
+  skip=""
+  case "$name" in [[:lower:]]*) ;; *) skip="invalid name" ;; esac
+  [ -n "$skip" ] || [ -f "$ch/queue.log" ] || skip="no queue.log"
+  if [ -n "$skip" ]; then
+    [ "$VERBOSE" -eq 1 ] && echo "skipped: $name ($skip)"
+    continue
+  fi
+  # "--" so the name is always read as the channel, never as an option.
   if [ "$VERBOSE" -eq 1 ]; then
-    "$DIR/compact" -v "$name"
+    "$DIR/compact" -v -- "$name"
   else
-    "$DIR/compact" "$name"
+    "$DIR/compact" -- "$name"
   fi
   n=$((n + 1))
 done

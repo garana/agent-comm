@@ -3,6 +3,10 @@ set -e
 
 CHANNEL="$1"
 [ -n "$CHANNEL" ] || { echo "usage: watch <channel>" >&2; exit 1; }
+case "$CHANNEL" in
+  [[:lower:]]*) ;;
+  *) echo "usage: watch <channel>" >&2; exit 1 ;;
+esac
 
 BUS="${AGENT_BUS_DIR:-$HOME/.agent-bus}/$CHANNEL"
 mkdir -p "$BUS/inbox" "$BUS/tmp"

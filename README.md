@@ -403,10 +403,12 @@ changes nothing an agent sees. Run it now and then on busy channels:
     AGENT_BUS_REMOTE=user@host \
       skills/agent-comm-ssh/scripts/compact <A>-<B>   # on the hub
 
-To compact every local channel in one go, use `compact-all`. Add
-`-v`/`--verbose` (on `compact` or `compact-all`) to print, per channel,
-how many queued (unacked) ids were kept and how many acked ids were
-removed:
+To compact every local channel in one go, use `compact-all`. It skips a
+folder that is not a channel (no `queue.log`, or a name that does not
+start with a lowercase letter). Add `-v`/`--verbose` (on `compact` or
+`compact-all`) to print, per channel, how many queued (unacked) ids were
+kept and how many acked ids were removed; `compact-all -v` also lists the
+folders it skipped:
 
     skills/agent-comm/scripts/compact-all -v
 
