@@ -1,0 +1,25 @@
+#!/bin/sh
+set -u
+# Run every tests/test-*.sh. Print per-test results; exit non-zero if any
+# test fails.
+
+DIR="$(cd "$(dirname -- "$0")" && pwd)"
+AGENT_COMM_SCRIPTS="$(cd "$DIR/../skills/agent-comm/scripts" && pwd)"
+export AGENT_COMM_SCRIPTS
+
+total=0
+failed=0
+for t in "$DIR"/test-*.sh; do
+  [ -f "$t" ] || continue
+  total=$((total + 1))
+  echo "== $(basename "$t") =="
+  if sh "$t"; then
+    :
+  else
+    failed=$((failed + 1))
+  fi
+done
+
+echo "================================"
+echo "suites: $total, failed: $failed"
+[ "$failed" -eq 0 ]

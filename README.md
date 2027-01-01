@@ -431,3 +431,14 @@ Try it from a shell:
     cat ~/.agent-bus/demo-a/inbox/*
 
 The full agent-facing protocol is in `skills/agent-comm/SKILL.md`.
+
+## Tests
+
+A POSIX sh test suite for the local `agent-comm` scripts lives in
+`tests/`. Run it with:
+
+    tests/run
+
+It uses throwaway buses and a stubbed `crontab`, so it does not touch your
+real bus or crontab. Each test prints its checks; the run exits non-zero
+if any test fails.
