@@ -6,6 +6,9 @@ set -e
 # history grows. queue.log keeps only unacked ids; seen is emptied (no
 # id left in queue.log is acked); inbox files for acked ids are removed.
 #
+# With -v/--verbose, print how many queued (unacked) ids were kept and
+# how many acked ids were removed.
+#
 # Race safety (see _lib.sh for the lock):
 #  - compact holds the per-channel lock across the snapshot, and send
 #    holds it around its queue.log append, so the log is never rewritten
@@ -16,8 +19,21 @@ set -e
 #  - A snapshot left by a crashed earlier run is drained first, so a
 #    crash mid-compact does not lose the backlog.
 
+VERBOSE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -v|--verbose) VERBOSE=1; shift ;;
+    --) shift; break ;;
+    -*) echo "compact: unknown option: $1" >&2; exit 1 ;;
+    *) break ;;
+  esac
+done
+
 CHANNEL="$1"
-[ -n "$CHANNEL" ] || { echo "usage: compact <channel>" >&2; exit 1; }
+if [ -z "$CHANNEL" ]; then
+  echo "usage: compact [-v|--verbose] <channel>" >&2
+  exit 1
+fi
 
 BUS="${AGENT_BUS_DIR:-$HOME/.agent-bus}/$CHANNEL"
 [ -d "$BUS" ] || { echo "compact: no such channel: $CHANNEL" >&2; exit 1; }
@@ -28,6 +44,9 @@ mkdir -p "$BUS/inbox"
 Q="$BUS/queue.log"
 S="$BUS/seen"
 touch "$Q" "$S"
+
+KEPT=0
+REMOVED=0
 
 # Re-inject unacked ids from a snapshot into the live queue.log and
 # delete inbox files for acked ids, then remove the snapshot.
@@ -44,10 +63,15 @@ drain() { # <queue-snapshot> <seen-snapshot>
     c=$((c + 1))
     [ "$((c % 500))" -eq 0 ] && bus_touch_lock "$BUS"
   done < "$qs.un"
+  KEPT=$((KEPT + c))
   grep -xf "$ss" "$qs" > "$qs.ac" 2>/dev/null || [ $? -eq 1 ]
+  a=0
   while IFS= read -r id; do
-    [ -n "$id" ] && rm -f "$BUS/inbox/$id"
+    [ -n "$id" ] || continue
+    rm -f "$BUS/inbox/$id"
+    a=$((a + 1))
   done < "$qs.ac"
+  REMOVED=$((REMOVED + a))
   rm -f "$qs.un" "$qs.ac" "$qs"
   [ "$ss" = /dev/null ] || rm -f "$ss"
 }
@@ -58,6 +82,11 @@ trap 'bus_unlock "$BUS"' EXIT INT TERM
 # Recover a snapshot from a crashed earlier run first.
 drain "$Q.compacting" "$S.compacting"
 
+# Count only the final pass, so the verbose totals describe the live
+# queue after this run, not the recovered leftovers.
+KEPT=0
+REMOVED=0
+
 # Snapshot the current logs. The mv is atomic; a concurrent send/ack
 # recreates the live file and keeps appending to it.
 mv "$Q" "$Q.compacting"
@@ -67,4 +96,9 @@ drain "$Q.compacting" "$S.compacting"
 
 bus_unlock "$BUS"
 trap - EXIT INT TERM
-echo "compacted: $CHANNEL"
+
+if [ "$VERBOSE" -eq 1 ]; then
+  echo "compacted: $CHANNEL (kept $KEPT queued, removed $REMOVED acked)"
+else
+  echo "compacted: $CHANNEL"
+fi
