@@ -8,6 +8,7 @@ usage() { echo "usage: send <channel> [message-file]" >&2; exit 1; }
 
 CHANNEL="$1"
 [ -n "$CHANNEL" ] || usage
+case "$CHANNEL" in [[:lower:]]*) ;; *) usage ;; esac  # must start lowercase
 shift
 [ $# -le 1 ] || usage
 

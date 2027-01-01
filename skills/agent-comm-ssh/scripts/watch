@@ -3,6 +3,10 @@ set -e
 
 CHANNEL="$1"
 [ -n "$CHANNEL" ] || { echo "usage: watch <channel>" >&2; exit 1; }
+case "$CHANNEL" in
+  [[:lower:]]*) ;;
+  *) echo "usage: watch <channel>" >&2; exit 1 ;;
+esac
 
 [ -n "$AGENT_BUS_REMOTE" ] || {
   echo "watch: set AGENT_BUS_REMOTE to user@hub" >&2; exit 1; }

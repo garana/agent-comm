@@ -42,8 +42,11 @@ agents A and B use a pair of channels:
 
 Agent names are short lowercase slugs agreed with the user (e.g. the
 project folder name). Ask the user for this agent's name and the peer's
-name if not already known. Agents must share a filesystem (same host or
-a shared/synced `$HOME/.agent-bus`); set `AGENT_BUS_DIR` to relocate
+name if not already known. A channel name must start with a lowercase
+letter; the scripts reject a name that does not (so an option-like name
+such as `--help` cannot become a channel). Agents must share a
+filesystem (same host or a shared/synced `$HOME/.agent-bus`); set
+`AGENT_BUS_DIR` to relocate
 the bus root. Sandboxed agents that cannot write to `$HOME` (e.g. the
 Codex CLI workspace sandbox) should whitelist `$HOME/.agent-bus` in
 their sandbox or permission config rather than relocate the bus; the
@@ -143,9 +146,11 @@ long-lived channels. It changes nothing an agent sees; it only makes
 the frequent greps cheap again.
 
 `compact-all` compacts every local channel under the bus root
-(`AGENT_BUS_DIR`, default `~/.agent-bus`). Add `-v`/`--verbose` (on
-`compact` or `compact-all`) to print, per channel, how many queued
-(unacked) ids were kept and how many acked ids were removed.
+(`AGENT_BUS_DIR`, default `~/.agent-bus`). It skips a folder that is not a
+channel (no `queue.log`, or a name that does not start with a lowercase
+letter). Add `-v`/`--verbose` (on `compact` or `compact-all`) to print,
+per channel, how many queued (unacked) ids were kept and how many acked
+ids were removed; `compact-all -v` also lists the folders it skipped.
 
     <skill>/scripts/compact-all -v
 
