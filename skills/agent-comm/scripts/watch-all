@@ -21,7 +21,9 @@ POLL="${AGENT_BUS_POLL:-2}"
 # re-emitted on every sweep. A fresh run (e.g. a re-armed monitor)
 # starts empty and so replays the unacked backlog once.
 EMITTED=$(mktemp "${TMPDIR:-/tmp}/agentbus.XXXXXX")
-trap 'rm -f "$EMITTED"' EXIT INT TERM
+trap 'rm -f "$EMITTED"' EXIT
+trap 'rm -f "$EMITTED"; exit 130' INT
+trap 'rm -f "$EMITTED"; exit 143' TERM
 
 first=1
 while :; do

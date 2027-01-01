@@ -23,7 +23,9 @@ POLL="${AGENT_BUS_POLL:-30}"
 # unacked id is not re-emitted on every sweep. A fresh run replays the
 # unacked backlog once.
 EMITTED=$(mktemp "${TMPDIR:-/tmp}/agentbus.XXXXXX")
-trap 'rm -f "$EMITTED"' EXIT INT TERM
+trap 'rm -f "$EMITTED"' EXIT
+trap 'rm -f "$EMITTED"; exit 130' INT
+trap 'rm -f "$EMITTED"; exit 143' TERM
 
 first=1
 while :; do
