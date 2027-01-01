@@ -1,0 +1,66 @@
+#!/bin/sh
+set -e
+
+# Install, remove, or show a crontab entry that runs compact-all on a
+# schedule. Portable (plain crontab). Idempotent: our line carries a
+# marker comment, so install replaces an earlier one instead of stacking.
+#
+# The installed line uses the absolute path of compact-all, resolved from
+# this script's folder. Run the installer from the path you want cron to
+# keep (the marketplace clone has no version number in its path).
+#
+#   compact-cron install [schedule]   default: "0 3 * * *" (daily 03:00)
+#   compact-cron uninstall
+#   compact-cron status
+#
+# A custom schedule must be one quoted argument, e.g.
+#   compact-cron install "*/30 * * * *"
+
+MARK="# agent-comm-compact"
+DIR="$(cd "$(dirname -- "$0")" && pwd)"
+ALL="$DIR/compact-all"
+
+usage() {
+  echo "usage: compact-cron install [schedule]" >&2
+  echo "       compact-cron uninstall" >&2
+  echo "       compact-cron status" >&2
+  exit 1
+}
+
+current() { crontab -l 2>/dev/null || :; }
+without_ours() { current | grep -vF "$MARK" || :; }
+
+cmd="$1"
+[ -n "$cmd" ] || usage
+
+case "$cmd" in
+  install)
+    sched="${2:-0 3 * * *}"
+    if [ -n "${AGENT_BUS_DIR:-}" ]; then
+      run="AGENT_BUS_DIR=$AGENT_BUS_DIR $ALL"
+    else
+      run="$ALL"
+    fi
+    line="$sched $run $MARK"
+    { without_ours; echo "$line"; } | crontab -
+    echo "installed: $line"
+    ;;
+  uninstall)
+    new="$(without_ours)"
+    if [ -n "$new" ]; then
+      printf '%s\n' "$new" | crontab -
+    else
+      crontab -r 2>/dev/null || :
+    fi
+    echo "uninstalled"
+    ;;
+  status)
+    line="$(current | grep -F "$MARK" || :)"
+    if [ -n "$line" ]; then
+      echo "installed: $line"
+    else
+      echo "not installed"
+    fi
+    ;;
+  *) usage ;;
+esac

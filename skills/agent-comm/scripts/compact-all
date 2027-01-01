@@ -1,0 +1,40 @@
+#!/bin/sh
+set -e
+
+# Run compact on every local channel under the bus root. A channel is a
+# directory that has a queue.log; anything else is skipped. This script
+# resolves its own folder, so it finds the sibling compact from any path
+# (git checkout, marketplace clone, or version cache).
+#
+# With -v/--verbose, forward it to compact (per-channel counts) and print
+# a total.
+#
+# Bus root: AGENT_BUS_DIR, default ~/.agent-bus.
+
+VERBOSE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -v|--verbose) VERBOSE=1; shift ;;
+    --) shift; break ;;
+    -*) echo "compact-all: unknown option: $1" >&2; exit 1 ;;
+    *) break ;;
+  esac
+done
+
+DIR="$(cd "$(dirname -- "$0")" && pwd)"
+BUS_DIR="${AGENT_BUS_DIR:-$HOME/.agent-bus}"
+[ -d "$BUS_DIR" ] || { echo "compact-all: no bus dir: $BUS_DIR" >&2; exit 1; }
+
+n=0
+for ch in "$BUS_DIR"/*/; do
+  [ -f "$ch/queue.log" ] || continue
+  name=$(basename "$ch")
+  if [ "$VERBOSE" -eq 1 ]; then
+    "$DIR/compact" -v "$name"
+  else
+    "$DIR/compact" "$name"
+  fi
+  n=$((n + 1))
+done
+
+echo "compact-all: $n channel(s)"

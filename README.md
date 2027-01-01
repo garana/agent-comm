@@ -403,6 +403,27 @@ changes nothing an agent sees. Run it now and then on busy channels:
     AGENT_BUS_REMOTE=user@host \
       skills/agent-comm-ssh/scripts/compact <A>-<B>   # on the hub
 
+To compact every local channel in one go, use `compact-all`. Add
+`-v`/`--verbose` (on `compact` or `compact-all`) to print, per channel,
+how many queued (unacked) ids were kept and how many acked ids were
+removed:
+
+    skills/agent-comm/scripts/compact-all -v
+
+To run `compact-all` on a schedule, `compact-cron` installs a crontab
+entry (portable across macOS and Linux; default daily at 03:00):
+
+    skills/agent-comm/scripts/compact-cron install            # daily 03:00
+    skills/agent-comm/scripts/compact-cron install "*/30 * * * *"
+    skills/agent-comm/scripts/compact-cron status
+    skills/agent-comm/scripts/compact-cron uninstall
+
+The installed line uses the absolute path of `compact-all`, so run the
+installer from the path you want cron to keep (the marketplace clone has
+no version number in its path). On macOS, cron may need Full Disk Access
+granted once in System Settings. Each host compacts its own bus, the hub
+included, so install the cron on each host.
+
 Try it from a shell:
 
     echo "hello" | skills/agent-comm/scripts/send demo-a

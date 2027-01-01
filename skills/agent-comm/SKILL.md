@@ -16,7 +16,8 @@ description: >
 
 Helper scripts [`send`](scripts/send), [`watch`](scripts/watch),
 [`recv`](scripts/recv), [`ack`](scripts/ack), [`pending`](scripts/pending),
-and [`compact`](scripts/compact) (POSIX sh) live in the `scripts/`
+[`compact`](scripts/compact), [`compact-all`](scripts/compact-all),
+and [`compact-cron`](scripts/compact-cron) (POSIX sh) live in the `scripts/`
 directory next to this SKILL.md. Below, `<skill>` stands for that
 skill directory. In every command replace `<skill>` with the literal
 absolute path this skill was loaded from - do not type
@@ -140,6 +141,26 @@ short per-channel lock that `send` also takes for its log append, so no
 message is lost. Run it now and then (by hand or from cron) on busy,
 long-lived channels. It changes nothing an agent sees; it only makes
 the frequent greps cheap again.
+
+`compact-all` compacts every local channel under the bus root
+(`AGENT_BUS_DIR`, default `~/.agent-bus`). Add `-v`/`--verbose` (on
+`compact` or `compact-all`) to print, per channel, how many queued
+(unacked) ids were kept and how many acked ids were removed.
+
+    <skill>/scripts/compact-all -v
+
+`compact-cron` installs, removes, or shows a crontab entry that runs
+`compact-all` on a schedule (portable; default daily at 03:00; idempotent).
+
+    <skill>/scripts/compact-cron install            # daily 03:00
+    <skill>/scripts/compact-cron install "*/30 * * * *"
+    <skill>/scripts/compact-cron status
+    <skill>/scripts/compact-cron uninstall
+
+The installed line uses the absolute path of `compact-all`, so run the
+installer from the path cron must keep (the marketplace clone path has no
+version number). On macOS, cron may need Full Disk Access granted once.
+Each host compacts its own bus, the hub included.
 
 ## Staying responsive (required)
 
