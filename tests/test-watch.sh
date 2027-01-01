@@ -14,7 +14,7 @@ wpid=$!
 sleep 1                                   # replay + enter follow loop
 id3=$(send_msg "$CH" "three")             # arrives while watching
 sleep 3                                    # poll is 1s; allow detection
-kill -9 "$wpid" 2>/dev/null                # watch-all traps TERM; use KILL
+kill "$wpid" 2>/dev/null                   # watch has no trap; TERM stops it
 wait "$wpid" 2>/dev/null
 
 if grep -qx "$id1" "$out"; then

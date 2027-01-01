@@ -18,8 +18,23 @@ wpid=$!
 sleep 2                     # first sweep (backlog)
 a2=$(send_msg "a-me" "again")
 sleep 3                     # detect the new one
-kill -9 "$wpid" 2>/dev/null # watch-all traps TERM; use KILL to stop it
+
+# watch-all must stop on TERM (it used to swallow it and loop forever).
+kill "$wpid" 2>/dev/null
+i=0
+while kill -0 "$wpid" 2>/dev/null && [ "$i" -lt 30 ]; do
+  sleep 0.1; i=$((i + 1))
+done
+if kill -0 "$wpid" 2>/dev/null; then
+  fail "watch-all did not exit on TERM"; kill -9 "$wpid" 2>/dev/null
+else
+  pass "watch-all exits on TERM"
+fi
 wait "$wpid" 2>/dev/null
+
+# Its temp file is cleaned up on exit.
+tmpn=$(ls "$AGENT_BUS_DIR"/agentbus.* 2>/dev/null | wc -l | tr -d ' ')
+assert_eq 0 "$tmpn" "watch-all removes its temp file on exit"
 
 if grep -qx "a-me $a1" "$out"; then pass "sweeps our channel a-me"; \
   else fail "missed a-me backlog"; fi
