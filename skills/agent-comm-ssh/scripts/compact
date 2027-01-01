@@ -1,0 +1,65 @@
+#!/bin/sh
+set -e
+
+# Shrink a channel on the hub to roughly its unacked backlog, so the
+# frequent "grep -vxf seen queue.log" stays cheap as history grows. Runs
+# the same protocol as the local compact, inline on the hub over ssh.
+# See _lib.sh and the local compact for the race-safety design.
+
+[ -n "$AGENT_BUS_REMOTE" ] || {
+  echo "compact: set AGENT_BUS_REMOTE to user@hub" >&2; exit 1; }
+
+CHANNEL="$1"
+[ -n "$CHANNEL" ] || { echo "usage: compact <channel>" >&2; exit 1; }
+
+# Expanded on the hub, hence the escaped $HOME in the default; an
+# override must be an absolute path on the hub.
+RDIR="${AGENT_BUS_REMOTE_DIR:-\$HOME/.agent-bus}"
+
+LIB=$(cat "$(dirname -- "$0")/_lib.sh")
+
+# Only these two lines interpolate locally; the body is single-quoted,
+# so every other $ expands on the hub.
+HEADER="BUS=\"$RDIR/$CHANNEL\"
+CH=\"$CHANNEL\""
+
+BODY='
+[ -d "$BUS" ] || { echo "compact: no such channel: $CH" >&2; exit 1; }
+mkdir -p "$BUS/inbox"
+Q="$BUS/queue.log"
+S="$BUS/seen"
+touch "$Q" "$S"
+
+drain() {
+  qs="$1"
+  ss="$2"
+  [ -f "$qs" ] || return 0
+  [ -f "$ss" ] || ss=/dev/null
+  grep -vxf "$ss" "$qs" > "$qs.un" 2>/dev/null || [ $? -eq 1 ]
+  c=0
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    printf "%s\n" "$id" >> "$Q"
+    c=$((c + 1))
+    [ "$((c % 500))" -eq 0 ] && bus_touch_lock "$BUS"
+  done < "$qs.un"
+  grep -xf "$ss" "$qs" > "$qs.ac" 2>/dev/null || [ $? -eq 1 ]
+  while IFS= read -r id; do
+    [ -n "$id" ] && rm -f "$BUS/inbox/$id"
+  done < "$qs.ac"
+  rm -f "$qs.un" "$qs.ac" "$qs"
+  [ "$ss" = /dev/null ] || rm -f "$ss"
+}
+
+bus_lock "$BUS"
+drain "$Q.compacting" "$S.compacting"
+mv "$Q" "$Q.compacting"
+mv "$S" "$S.compacting" 2>/dev/null || : > "$S.compacting"
+drain "$Q.compacting" "$S.compacting"
+bus_unlock "$BUS"
+echo "compacted: $CH"
+'
+
+exec ssh -o BatchMode=yes "$AGENT_BUS_REMOTE" "$LIB
+$HEADER
+$BODY"

@@ -15,8 +15,8 @@ description: >
 # Cross-agent communication bus
 
 Helper scripts [`send`](scripts/send), [`watch`](scripts/watch),
-[`recv`](scripts/recv), [`ack`](scripts/ack), and
-[`pending`](scripts/pending) (POSIX sh) live in the `scripts/`
+[`recv`](scripts/recv), [`ack`](scripts/ack), [`pending`](scripts/pending),
+and [`compact`](scripts/compact) (POSIX sh) live in the `scripts/`
 directory next to this SKILL.md. Below, `<skill>` stands for that
 skill directory. In every command replace `<skill>` with the literal
 absolute path this skill was loaded from - do not type
@@ -124,6 +124,22 @@ It skips acked ids (the `seen` file) and emits each id once per run; a
 restart replays the unacked backlog once. The first sweep is emitted
 at once; later ids carry the same `AGENT_BUS_JITTER` delay as `watch`.
 `AGENT_BUS_POLL` sets the seconds between sweeps (default 2).
+
+## Compacting a channel (compact)
+
+`pending`, `watch`, and `watch-all` find the unacked backlog with
+`grep -vxf seen queue.log`. That grep loads the whole `seen` file every
+sweep, so it slows as a channel's history grows. `compact` shrinks a
+channel to its unacked backlog: it keeps only unacked ids in the log,
+empties the acked list, and deletes inbox files for acked messages.
+
+    <skill>/scripts/compact <channel>
+
+It is safe to run at any time, including while agents send: it holds a
+short per-channel lock that `send` also takes for its log append, so no
+message is lost. Run it now and then (by hand or from cron) on busy,
+long-lived channels. It changes nothing an agent sees; it only makes
+the frequent greps cheap again.
 
 ## Staying responsive (required)
 

@@ -9,6 +9,9 @@ shift
 [ $# -le 1 ] || usage
 
 BUS="${AGENT_BUS_DIR:-$HOME/.agent-bus}/$CHANNEL"
+
+. "$(dirname -- "$0")/_lib.sh"
+
 mkdir -p "$BUS/inbox" "$BUS/tmp"
 touch "$BUS/queue.log"
 
@@ -21,5 +24,13 @@ else
 fi
 
 mv "$BUS/tmp/$NAME" "$BUS/inbox/$NAME"
+
+# Append the id under the lock, so compaction never rewrites queue.log
+# while this append is in flight.
+bus_lock "$BUS"
+trap 'bus_unlock "$BUS"' EXIT INT TERM
 echo "$NAME" >> "$BUS/queue.log"
+bus_unlock "$BUS"
+trap - EXIT INT TERM
+
 echo "sent: $NAME"

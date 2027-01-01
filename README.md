@@ -391,6 +391,18 @@ Sending writes the message to `tmp/`, moves it atomically into
 `queue.log`, read `inbox/<id>`, and append handled ids to `seen` so
 restarts do not reprocess old messages.
 
+`queue.log`, `seen`, and `inbox/` grow with every message, and the
+`grep -vxf seen queue.log` that finds the unacked backlog slows as they
+grow. The `compact` script shrinks a channel back to its unacked
+backlog: it keeps only unacked ids in `queue.log`, empties `seen`, and
+deletes inbox files for acked messages. It is safe to run while agents
+send (it holds a short per-channel lock that `send` also takes), and it
+changes nothing an agent sees. Run it now and then on busy channels:
+
+    skills/agent-comm/scripts/compact <A>-<B>
+    AGENT_BUS_REMOTE=user@host \
+      skills/agent-comm-ssh/scripts/compact <A>-<B>   # on the hub
+
 Try it from a shell:
 
     echo "hello" | skills/agent-comm/scripts/send demo-a
